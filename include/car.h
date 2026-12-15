@@ -1,25 +1,24 @@
 #ifndef __CAR_H_
 #define __CAR_H_
 
-
-#include "gfc_types.h"
-#include "gfc_primitives.h"
 #include "entity.h"
+#include "gfc_primitives.h"
+#include "gfc_types.h"
 
 typedef float Torque;
 typedef int RPM;
 
-typedef struct{
+typedef struct {
     Torque torque;
     RPM rpm;
-}GraphPoint;
+} GraphPoint;
 
-typedef struct{
-    GraphPoint* data;
+typedef struct {
+    GraphPoint *data;
     Uint32 count;
-}TorqueGraph;
+} TorqueGraph;
 
-typedef struct carData{ //we need so much stuff
+typedef struct carData { // we need so much stuff
     GFC_TextLine name;
 
     float frontSuspensionStiffness;
@@ -45,19 +44,19 @@ typedef struct carData{ //we need so much stuff
     float steeringAngle;
     float mass;
 
-    
-}CarData;
+    Bool grounded;
 
-#define car_data(ent) ((CarData*)((ent)->data))
+} CarData;
 
-void car_init(Entity*,const char*, const char*);
+#define car_data(ent) ((CarData *)((ent)->data))
+
+void car_init(Entity *, const char *, const char *);
 
 Torque car_torque_lookup(TorqueGraph torqueGraph, RPM rpm);
 
-void car_camera_update(Entity* carEnt, GFC_Matrix4 view,int dir);
+void car_camera_update(Entity *carEnt, GFC_Matrix4 view, int dir);
 
-int car_physics_think(Entity* carEnt);
-int car_physics_update(Entity* carEnt);
+int car_physics_think(Entity *carEnt);
+int car_physics_update(Entity *carEnt);
 
 #endif
-

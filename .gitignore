@@ -55,3 +55,5 @@ gf3d
 # backup files
 *.blend1
 
+compile_commands.json
+.cache/clangd/
