@@ -30,8 +30,9 @@
 extern int __DEBUG;
 
 static int _done = 0;
-static Uint32 frame_delay = 33;
+static Uint32 frame_delay = 0;
 static float fps = 0;
+static char fps_str[32];
 
 void parse_arguments(int argc, char *argv[]);
 void game_frame_delay(void);
@@ -45,6 +46,9 @@ int main(int argc, char *argv[]) {
     Model *body = NULL;
     Model *tires = NULL;
     GFC_Sphere sphere;
+    double accumulator;
+
+    char fps_string[32];
     sphere.x = 1;
     sphere.y = 1;
     sphere.z = 1;
@@ -76,13 +80,14 @@ int main(int argc, char *argv[]) {
     gf2d_mouse_load("actors/mouse.actor");
 
     track = model_load("models/flattrack/flattrack.model");
-
     car = model_load("models/yonda_classy/yonda_classy.model");
 
     carEnt = entity_new();
     slog("carent %p\n", carEnt);
+
     draw3d_draw_init();
 
+    /* car data, should move to car.c, integrate with phyiscs*/
     carEnt->model = car;
     carEnt->colorMod = GFC_COLOR_WHITE;
     carEnt->position = gfc_vector3d(0, 0, 0.8);
@@ -90,23 +95,28 @@ int main(int argc, char *argv[]) {
     carEnt->rotation = gfc_vector3d(0, 0, 0);
     carEnt->think = car_physics_think;
     carEnt->update = car_physics_update;
+
+    const char *type = "car";
+    gfc_word_cpy(carEnt->type, type);
     car_init(carEnt, "cars/cars.def", "Yonda Classy");
-
     ((CarData *)carEnt->data)->cameraOffset = gfc_vector3d(-4, 0, 1);
-
     pos = gfc_vector3d(0, 10, 0);
-    gfc_matrix4_view(*view, gfc_vector3d(0, 10, 0), gfc_vector3d(0, 0, -1),
-                     gfc_vector3d(0, 0, 1));
     gfc_matrix4_from_vectors(mat1, gfc_vector3d(0, 0, 0), gfc_vector3d(0, 0, 0),
                              gfc_vector3d(300, 300, 1));
-    slog("car %p", car);
-    slog("tires %p", tires);
+    GFC_Box aabb;
+    OBB obb;
+    aabb = gfc_box(0, 0, 0, 300, 1, 300);
+    obb = obb_from_gfc_box(aabb);
+    /* end of car */
 
+    /* physics system */
     physics_init(5);
-
     PhysObject *carPhys = physics_obj_new();
     carPhys->owner = carEnt;
     physics_system_activate(carPhys);
+
+    carPhys->position = gfc_vector3d(0, 0, 10);
+    /* end of physics */
 
     slog_sync();
     while (!_done) {
@@ -117,20 +127,22 @@ int main(int argc, char *argv[]) {
 
         gf3d_vgraphics_render_start();
         {
-            physics_system_update();
+
             entity_system_update();
             entity_system_think();
-
-            gf2d_font_draw_line_tag("ALT+F4 to exit", FT_H1, GFC_COLOR_WHITE,
+            physics_system_update();
+            snprintf(fps_str, 32, "%g", fps);
+            gf2d_font_draw_line_tag(fps_str, FT_H1, GFC_COLOR_WHITE,
                                     gfc_vector2d(10, 10));
             gf2d_mouse_draw();
             draw3d_draw_sphere(sphere, GFC_COLOR_RED);
+            draw3d_draw_obb(obb, GFC_COLOR_RED);
             model_queue_render(track, mat1, GFC_COLOR_WHITE);
             entity_draw_think();
-
-            car_camera_update(carEnt, *view, 0);
         }
         gf3d_vgraphics_render_end();
+
+        /* handle controls, should move to function, perhaps per controller */
         if (gfc_input_command_down("exit"))
             _done = 1; // exit condition
         if (gfc_input_command_down("panup")) {
@@ -192,16 +204,17 @@ void parse_arguments(int argc, char *argv[]) {
 
 void game_frame_delay(void) {
     Uint32 diff;
-    static Uint32 now;
-    static Uint32 then;
+    static Uint64 now;
+    static Uint64 then;
+    Uint64 freq = SDL_GetPerformanceFrequency();
+
     then = now;
     slog_sync(); // make sure logs get written when we have time to write it
-    now = SDL_GetTicks();
+    now = SDL_GetPerformanceCounter();
     diff = (now - then);
     if (diff < frame_delay) {
-        SDL_Delay(frame_delay - diff);
     }
-    fps = 1000.0 / MAX(SDL_GetTicks() - then, 0.001);
+    fps = (double)freq / diff;
     //     slog("fps: %f",fps);
 }
 /*eol@eof*/

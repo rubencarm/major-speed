@@ -15,6 +15,7 @@ typedef struct {
     Mesh *meshList;
     Pipeline *pipe;
     Pipeline *highlight_pipe;
+    Pipeline *terrain_pipe;
     VkDevice device;
     VkVertexInputAttributeDescription
         attributeDescriptions[MESH_ATTRIBUTE_COUNT];
@@ -111,6 +112,13 @@ void gf3d_mesh_init(Uint32 mesh_max) {
         gf3d_mesh_get_attribute_descriptions(NULL), MESH_ATTRIBUTE_COUNT,
         sizeof(MeshUBO), VK_INDEX_TYPE_UINT32);
 
+    mesh_manager.terrain_pipe = gf3d_pipeline_create_from_config(
+        gf3d_vgraphics_get_default_logical_device(), "config/terrain_pipe.cfg",
+        gf3d_vgraphics_get_view_extent(), mesh_max,
+        gf3d_mesh_get_bind_description(),
+        gf3d_mesh_get_attribute_descriptions(NULL), MESH_ATTRIBUTE_COUNT,
+        sizeof(MeshUBO), VK_INDEX_TYPE_UINT32);
+
     mesh_manager.pipe = gf3d_pipeline_create_from_config(
         gf3d_vgraphics_get_default_logical_device(),
         "config/model_pipeline.cfg", gf3d_vgraphics_get_view_extent(), mesh_max,
@@ -126,7 +134,9 @@ Pipeline *gf3d_mesh_get_pipeline(void) { return mesh_manager.pipe; }
 Pipeline *gf3d_mesh_get_highlight_pipeline(void) {
     return mesh_manager.highlight_pipe;
 }
-Pipeline *gf3d_mesh_get_pipeline_terrain(void) { return NULL; }
+Pipeline *gf3d_mesh_get_pipeline_terrain(void) {
+    return mesh_manager.terrain_pipe;
+}
 
 void *gf3d_mesh_get_by_filename(const char *filename) {
     if (!filename)

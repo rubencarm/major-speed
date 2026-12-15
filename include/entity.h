@@ -5,23 +5,23 @@
 
 typedef struct entity_s Entity;
 
-struct entity_s
-{
-    Uint8           _inuse;
-    Model           *model;
-    GFC_Vector3D    position;
-    GFC_Vector3D    rotation;
-    GFC_Vector3D    scale;
-    GFC_Matrix4     mat;
+struct entity_s {
+    Uint8 _inuse;
+    Model *model;
+    GFC_Vector3D position;
+    GFC_Vector3D rotation;
+    GFC_Vector3D scale;
+    GFC_Matrix4 mat;
 
-    GFC_Vector3D    velocity; //probably wont be used
-    GFC_Color       colorMod;
+    GFC_Vector3D velocity; // probably wont be used
+    GFC_Color colorMod;
 
-    int     (*think)(Entity* self);
-    int     (*update)(Entity* self);
-    int     (*draw)(Entity* self);
+    int (*think)(Entity *self);
+    int (*update)(Entity *self);
+    int (*draw)(Entity *self);
 
-    void * data; //misc entity data (car)
+    void *data; // misc entity data (car)
+    GFC_TextWord type;
 };
 
 /**

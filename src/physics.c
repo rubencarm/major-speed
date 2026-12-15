@@ -2,6 +2,9 @@
 
 #include "gfc_list.h"
 
+#include "car.h"
+#include "gf3d_vgraphics.h"
+#include "obb.h"
 #include "physics.h"
 
 #define PHYSICS_TS (1.0 / 120.0)
@@ -48,10 +51,17 @@ void physics_system_update(void) {
     double dt = (double)(curr_time - phys_man.prev_time) / phys_man.frequency;
 
     phys_man.prev_time = curr_time;
+    if (phys_man.accumulator > 0.25) {
+        dt = 0.25;
+    }
+    phys_man.accumulator += dt;
 
-    for (i = 0; i < c; i++) {
-        curr = gfc_list_get_nth(phys_man.physics_list, i);
-        physics_update(dt, curr);
+    while (phys_man.accumulator > dt) {
+        for (i = 0; i < c; i++) {
+            curr = gfc_list_get_nth(phys_man.physics_list, i);
+            physics_update(dt, curr);
+        }
+        phys_man.accumulator -= dt;
     }
 }
 
@@ -100,7 +110,10 @@ PhysObject *physics_obj_new(void) {
 }
 
 void physics_update(double dt, PhysObject *phys_object) {
+    mat4 *view = gf3d_vgraphics_get_view_matrix();
     phys_object->velocity.z += GRAV_ACCEL * dt;
     phys_object->position.z += phys_object->velocity.z * dt;
+    // handle collisions with new position
     gfc_vector3d_copy(phys_object->owner->position, phys_object->position);
+    car_camera_update(phys_object->owner, *view, 0);
 }

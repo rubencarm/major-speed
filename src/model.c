@@ -158,7 +158,6 @@ Model *model_load(const char *filename) {
     if (!str2) {
         model->texture = model_manager.defaultTexture;
     } else {
-        slog("here!!!");
         slog("%s", str2);
         texture = gf3d_texture_load(str2);
         if (!texture) {
@@ -181,7 +180,6 @@ void model_queue_render(Model *model, GFC_Matrix4 modelMat,
     MeshUBO ubo = gf3d_mesh_get_ubo(modelMat, colorMod);
     gf3d_mesh_queue_render(model->mesh, gf3d_mesh_get_pipeline(), &ubo,
                            model->texture);
-    slog("entity pipeline: %p", gf3d_mesh_get_pipeline());
 }
 
 void model_terrain_queue_render(Model *model, GFC_Matrix4 modelMat,
@@ -198,5 +196,4 @@ void model_highlight_queue_render(Model *model, GFC_Matrix4 modelMat,
     MeshUBO ubo = gf3d_mesh_get_ubo(modelMat, colorMod);
     gf3d_mesh_queue_render(model->mesh, gf3d_mesh_get_highlight_pipeline(),
                            &ubo, model->texture);
-    slog("highlight pipeline: %p", gf3d_mesh_get_highlight_pipeline());
 }

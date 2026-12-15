@@ -7,6 +7,7 @@
 #include "gfc_primitives.h"
 #include "gfc_types.h"
 #include "gfc_vector.h"
+#include "obb.h"
 
 #include "entity.h"
 
@@ -29,7 +30,6 @@ typedef struct {
     float invmass;
     Bool grounded;
     Bool _inUse;
-
     Entity *owner;
 
 } PhysObject;
