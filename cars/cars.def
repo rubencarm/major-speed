@@ -29,8 +29,13 @@
             "reverse":4.765,
             "wheel_radius":0.32,
             "mass":1336,
-	    "max_braking_force":12300,
-	    "engine_braking_coefficient":5
+            "max_braking_force":12300,
+            "engine_braking_coefficient":5,
+            "shift_time":0.4,
+            "wheel_base":2.86,
+            "bumper_to_wheel":0.78,
+            "max_steering_angle":38
+
         },
         {
             "name":"DiMario D7",

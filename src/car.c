@@ -74,23 +74,27 @@ void car_init(Entity *ent, const char *filename, const char *carName) {
 
             sj_object_get_value_as_float(car, "final_drive",
                                          &carData->finalDrive);
-
             sj_object_get_value_as_float(car, "reverse", &carData->reverse);
-
             sj_object_get_value_as_float(car, "wheel_radius",
                                          &carData->wheelRadius);
-
             sj_object_get_value_as_float(car, "mass", &carData->mass);
-
             sj_object_get_value_as_float(car, "max_braking_force",
                                          &carData->maxBrakeMagnitude);
-
             sj_object_get_value_as_int(car, "redline", &carData->redline);
             sj_object_get_value_as_int(car, "fuel_cutoff",
                                        &carData->fuelCutoffRPM);
-
             sj_object_get_value_as_float(car, "engine_braking_coefficient",
                                          &carData->engineBrakingC);
+            sj_object_get_value_as_float(car, "shift_time",
+                                         &carData->shiftTime);
+            sj_object_get_value_as_float(car, "wheel_base",
+                                         &carData->wheelBase);
+            sj_object_get_value_as_float(car, "bumper_to_wheel",
+                                         &carData->bumperToWheel);
+            sj_object_get_value_as_float(car, "max_steering_angle",
+                                         &carData->maxSteeringAngle);
+
+            carData->maxSteeringAngle = carData->maxSteeringAngle * (PI / 180);
 
             transmission = sj_object_get_value(car, "gear_ratios");
 
@@ -224,6 +228,9 @@ void car_physics_update(Entity *carEnt, PhysObject *carPhys, float dt) {
     vec3 brakingForce;
     vec3 engineBraking;
     vec3 totalForce;
+    float rotation;
+    float angularYawVelocity;
+    float steeringAngle;
     float rollingFrictionMagnitude;
     float brakingForceMagnitude;
     float drivingMagnitude;
@@ -231,9 +238,56 @@ void car_physics_update(Entity *carEnt, PhysObject *carPhys, float dt) {
     vec3 changeInVelocity;
     mat4 *view;
 
+    rotation = carPhys->orientation.z;
+
+    angularYawVelocity =
+        (gfc_vector3d_magnitude(carPhys->velocity) / carData->wheelBase) *
+        tanf(carData->maxSteeringAngle * carData->steering);
+
+    slog("angular velo %g, wheelbase %g", angularYawVelocity,
+         carData->wheelBase);
+
+    rotation = rotation + angularYawVelocity * dt;
+
+    carPhys->orientation.z = rotation;
+
+    gfc_vector3d_rotate_about_z(&direction, rotation);
+
+    slog("%g %g %g", gfc_vector3d_to_slog(direction));
     totalForce = gfc_vector3d(0, 0, 0);
 
     gfc_vector3d_negate(reverseDirection, direction);
+
+    carData->rpm = ((60 * gfc_vector3d_magnitude(carPhys->velocity)) /
+                    (TWO_PI * carData->wheelRadius)) *
+                   carData->ratios[carData->gear][0] * carData->finalDrive;
+
+    if (carData->shiftTimer <= 0.005) {
+        if (carData->rpm >= carData->redline * 0.90) {
+            if (carData->gear < carData->numGears - 1) {
+                carData->gear++;
+                carData->shiftTimer = carData->shiftTime;
+                carData->rpm =
+                    ((60 * gfc_vector3d_magnitude(carPhys->velocity)) /
+                     (TWO_PI * carData->wheelRadius)) *
+                    carData->ratios[carData->gear][0] * carData->finalDrive;
+            }
+        } else if (carData->rpm < carData->redline * 0.35) {
+            if (carData->gear >= 1) {
+                carData->gear--;
+                carData->shiftTimer = carData->shiftTime;
+                carData->rpm =
+                    ((60 * gfc_vector3d_magnitude(carPhys->velocity)) /
+                     (TWO_PI * carData->wheelRadius)) *
+                    carData->ratios[carData->gear][0] * carData->finalDrive;
+            }
+        }
+    } else if (carData->shiftTimer > 0) {
+        carData->shiftTimer -= dt;
+        if (carData->shiftTimer < 0) {
+            carData->shiftTimer = 0;
+        }
+    }
 
     Torque engineTorque = car_torque_lookup(carData, carData->rpm);
     slog("torque %g N*m", engineTorque);
@@ -253,12 +307,17 @@ void car_physics_update(Entity *carEnt, PhysObject *carPhys, float dt) {
         // brake force
         brakingForceMagnitude = carData->brake * carData->maxBrakeMagnitude;
         gfc_vector3d_scale(brakingForce, reverseDirection,
+
                            brakingForceMagnitude);
+
+        // brake at the same time
         gfc_vector3d_add(totalForce, totalForce, brakingForce);
+        // rolling resistance, kinda realistic
         gfc_vector3d_add(totalForce, totalForce, rollingFrictionForce);
     }
 
     if (!carData->throttle) {
+        // engine braking
         gfc_vector3d_scale(engineBraking, reverseDirection,
                            carData->engineBrakingC *
                                gfc_vector3d_magnitude(carPhys->velocity));
@@ -275,17 +334,7 @@ void car_physics_update(Entity *carEnt, PhysObject *carPhys, float dt) {
     gfc_vector3d_scale(displacement, carPhys->velocity, dt);
     gfc_vector3d_add(carPhys->position, carPhys->position, displacement);
 
-    carData->rpm = ((60 * gfc_vector3d_magnitude(carPhys->velocity)) /
-                    (TWO_PI * carData->wheelRadius)) *
-                   carData->ratios[0][0] * carData->finalDrive;
-
-    slog("force %g N", drivingMagnitude);
-
     if (carData->isPlayer) {
-        slog("throttle %g", carData->throttle);
-        slog("brake %g", carData->brake);
-        slog("look, %d", carData->lookControl);
-        slog("steering %g", carData->steering);
         view = gf3d_vgraphics_get_view_matrix();
         car_camera_update(carEnt, *view, carData->lookControl);
     }

@@ -44,12 +44,8 @@ int main(int argc, char *argv[]) {
     // local variables
     Model *car = NULL;
     Model *track = NULL;
-    Model *body = NULL;
-    Model *tires = NULL;
     GFC_Sphere sphere;
-    double accumulator;
 
-    char fps_string[32];
     sphere.x = 1;
     sphere.y = 1;
     sphere.z = 1;
@@ -80,7 +76,7 @@ int main(int argc, char *argv[]) {
     // bg = gf2d_sprite_load_image("images/bg_flat.png");
     gf2d_mouse_load("actors/mouse.actor");
 
-    track = model_load("models/flattrack/flattrack.model");
+    track = model_load("models/track/track.model");
     car = model_load("models/yonda_classy/yonda_classy.model");
 
     carEnt = entity_new();
@@ -102,7 +98,7 @@ int main(int argc, char *argv[]) {
     ((CarData *)carEnt->data)->cameraOffset = gfc_vector3d(-4, 0, 1);
     pos = gfc_vector3d(0, 10, 0);
     gfc_matrix4_from_vectors(mat1, gfc_vector3d(0, 0, 0), gfc_vector3d(0, 0, 0),
-                             gfc_vector3d(1000, 1000, 1));
+                             gfc_vector3d(1, 1, 1));
     GFC_Box aabb;
     OBB obb;
     aabb = gfc_box(0, 0, 0, 10000, 1, 10000);
@@ -150,7 +146,6 @@ int main(int argc, char *argv[]) {
                 gf2d_font_draw_line_tag(rpm_str, FT_H1, GFC_COLOR_RED,
                                         gfc_vector2d(10, 50));
             }
-
             snprintf(rpm_str, 32, "RPM: %.4d", cd->rpm);
             gf2d_mouse_draw();
             draw3d_draw_obb(obb, GFC_COLOR_RED);
@@ -221,6 +216,10 @@ int main(int argc, char *argv[]) {
             cd->lookControl = 0;
         }
 
+        if (gfc_input_command_pressed("shift_up")) {
+        }
+        if (gfc_input_command_pressed("shift_down")) {
+        }
         if (fc >= 50) {
             snprintf(fps_str, 32, "FPS: %.3g", fps);
             fc = 0;
