@@ -26,11 +26,13 @@ typedef struct {
     vec3 velocity;
     vec3 acceleration;
     vec3 force;
+    vec3 orientation;
     float mass;
     float invmass;
     Bool grounded;
     Bool _inUse;
     Entity *owner;
+    OBB bounds;
 
 } PhysObject;
 

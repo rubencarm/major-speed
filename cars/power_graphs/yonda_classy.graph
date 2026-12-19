@@ -1,5 +1,6 @@
 {
   "graph": [
+{"rpm":0,"torque":50},
     {"rpm":2421,"torque":162.3},
     {"rpm":2724,"torque":170.0},
     {"rpm":3007,"torque":172.4},

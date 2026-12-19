@@ -17,6 +17,7 @@ typedef struct {
     Uint64 frequency;
     Uint64 prev_time;
     double accumulator;
+    GFC_Box bounds;
 
 } PhysicsManager;
 
@@ -49,19 +50,17 @@ void physics_system_update(void) {
     Uint64 curr_time = SDL_GetPerformanceCounter();
     PhysObject *curr;
     double dt = (double)(curr_time - phys_man.prev_time) / phys_man.frequency;
-
     phys_man.prev_time = curr_time;
-    if (phys_man.accumulator > 0.25) {
+    if (dt > 0.25) {
         dt = 0.25;
     }
     phys_man.accumulator += dt;
-
-    while (phys_man.accumulator > dt) {
+    while (phys_man.accumulator >= PHYSICS_TS) {
         for (i = 0; i < c; i++) {
             curr = gfc_list_get_nth(phys_man.physics_list, i);
-            physics_update(dt, curr);
+            physics_update(PHYSICS_TS, curr);
         }
-        phys_man.accumulator -= dt;
+        phys_man.accumulator -= PHYSICS_TS;
     }
 }
 
@@ -110,10 +109,18 @@ PhysObject *physics_obj_new(void) {
 }
 
 void physics_update(double dt, PhysObject *phys_object) {
-    mat4 *view = gf3d_vgraphics_get_view_matrix();
-    phys_object->velocity.z += GRAV_ACCEL * dt;
-    phys_object->position.z += phys_object->velocity.z * dt;
+    mat4 *view;
+    // phys_object->velocity.z += GRAV_ACCEL * dt;
+    // phys_object->position.z += phys_object->velocity.z * dt;
     // handle collisions with new position
+
+    if (!phys_object->owner->data) {
+        return;
+    }
+
+    if (phys_object->owner->type == CarEntity) {
+        car_physics_update(phys_object->owner, phys_object, dt);
+    }
+    gfc_vector3d_copy(phys_object->bounds.center, phys_object->position);
     gfc_vector3d_copy(phys_object->owner->position, phys_object->position);
-    car_camera_update(phys_object->owner, *view, 0);
 }

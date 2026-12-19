@@ -2,28 +2,53 @@
     "cars":
     [
         {
-          "name":"Yonda Classy",
-          "transmission_type":"regular",
-          "drivetrain":"FWD",
-          "power_graph":"cars/power_graphs/yonda_classy.graph"
+            "name":"Yonda Classy",
+            "transmission_type":"regular",
+            "drivetrain":"FWD",
+            "power_graph":"cars/power_graphs/yonda_classy.graph",
+            "OBB":{
+                "x":0,
+                "y":0,
+                "z":0,
+                "hl":0.86,
+                "hw":2.1,
+                "hh":0.76
+            },
+	    "redline":"8000",
+	    "fuel_cutoff":"8200",
+            "gear_ratios":
+            [
+                3.267,
+                2.130,
+                1.517,
+                1.147,
+                0.921,
+                0.659
+            ],
+            "final_drive":4.765,
+            "reverse":4.765,
+            "wheel_radius":0.32,
+            "mass":1336,
+	    "max_braking_force":12300,
+	    "engine_braking_coefficient":5
         },
         {
-          "name":"DiMario D7",
-          "transmission_type":"regular",
-          "drivetrain":"RWD",
-          "power_graph":"cars/power_graphs/dimario_d7.graph"
+            "name":"DiMario D7",
+            "transmission_type":"regular",
+            "drivetrain":"RWD",
+            "power_graph":"cars/power_graphs/dimario_d7.graph"
         },
         {
-          "name":"LDW GRi",
-          "transmission_type":"regular",
-          "drivetrain":"FWD",
-          "power_graph":"cars/power_graphs/ldw_gri.graph"
+            "name":"LDW GRi",
+            "transmission_type":"regular",
+            "drivetrain":"FWD",
+            "power_graph":"cars/power_graphs/ldw_gri.graph"
         },
         {
-          "name":"Byundai Bionic",
-          "transmission_type":"electric",
-          "drivetrain":"Bionic",
-          "power_graph":"cars/power_graphs/byundai_bionic.graph"
+            "name":"Byundai Bionic",
+            "transmission_type":"electric",
+            "drivetrain":"Bionic",
+            "power_graph":"cars/power_graphs/byundai_bionic.graph"
         }
     ]
 }

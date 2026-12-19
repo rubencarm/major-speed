@@ -4,16 +4,21 @@
 #include "car.h"
 
 #include "entity.h"
+#include "gf3d_vgraphics.h"
 #include "gfc_matrix.h"
 #include "gfc_vector.h"
 #include "model.h"
+
+#define PI 3.14159265f
+#define TWO_PI 6.2831853f
 
 static void car_torque_graph_from_filename(CarData *carData,
                                            const char *filename);
 
 void car_init(Entity *ent, const char *filename, const char *carName) {
 
-    SJson *json = NULL, *data = NULL, *car = NULL;
+    SJson *json = NULL, *data = NULL, *car = NULL, *obbData = NULL,
+          *transmission = NULL;
     const char *str1;
 
     CarData *carData;
@@ -50,14 +55,53 @@ void car_init(Entity *ent, const char *filename, const char *carName) {
             // car found!
 
             carData = gfc_allocate_array(sizeof(CarData), 1);
-
             gfc_line_cpy(carData->name, str1);
             str1 = NULL;
             str1 = sj_object_get_value_as_string(car, "power_graph");
             car_torque_graph_from_filename(carData, str1);
-            ent->data = carData;
-            sj_free(json);
 
+            obbData = sj_object_get_value(car, "OBB");
+
+            if (!obbData) {
+                slog("no bounds found for car %s", carData->name);
+            } else {
+
+                obb_from_json(&carData->bounds, obbData);
+
+                slog("%g %g %g",
+                     gfc_vector3d_to_slog(carData->bounds.half_size));
+            }
+
+            sj_object_get_value_as_float(car, "final_drive",
+                                         &carData->finalDrive);
+
+            sj_object_get_value_as_float(car, "reverse", &carData->reverse);
+
+            sj_object_get_value_as_float(car, "wheel_radius",
+                                         &carData->wheelRadius);
+
+            sj_object_get_value_as_float(car, "mass", &carData->mass);
+
+            sj_object_get_value_as_float(car, "max_braking_force",
+                                         &carData->maxBrakeMagnitude);
+
+            sj_object_get_value_as_int(car, "redline", &carData->redline);
+            sj_object_get_value_as_int(car, "fuel_cutoff",
+                                       &carData->fuelCutoffRPM);
+
+            sj_object_get_value_as_float(car, "engine_braking_coefficient",
+                                         &carData->engineBrakingC);
+
+            transmission = sj_object_get_value(car, "gear_ratios");
+
+            carData->numGears = sj_array_get_count(transmission);
+            for (i = 0; (i < carData->numGears) && (i < MAX_GEAR_RATIOS); i++) {
+                SJson *gear = sj_array_get_nth(transmission, i);
+                sj_get_float_value(gear, &carData->ratios[i][0]);
+            }
+            ent->data = carData;
+
+            sj_free(json);
             return;
         }
     }
@@ -66,7 +110,8 @@ void car_init(Entity *ent, const char *filename, const char *carName) {
     return;
 }
 
-Torque car_torque_lookup(TorqueGraph torqueGraph, RPM rpm) {
+Torque car_torque_lookup(CarData *carData, RPM rpm) {
+    TorqueGraph torqueGraph = carData->torqueGraph;
     int i;
     int c = torqueGraph.count;
     float t;
@@ -78,6 +123,12 @@ Torque car_torque_lookup(TorqueGraph torqueGraph, RPM rpm) {
         return -0;
     }
     i = 0;
+    if (rpm == 0) {
+        return torqueGraph.data[0].torque;
+    }
+    if (rpm >= carData->fuelCutoffRPM) {
+        return 0;
+    }
     while ((currHigh < rpm) && i < c) {
         currHigh = torqueGraph.data[i].rpm;
         high = torqueGraph.data[i];
@@ -147,7 +198,6 @@ void car_camera_update(Entity *carEnt, GFC_Matrix4 view, int dir) {
     forward.z = carEnt->mat[2][1];
 
     if (dir) {
-
         if (dir == 1) {
             gfc_vector3d_rotate_about_z(&forward, 4.71239);
         }
@@ -164,12 +214,81 @@ void car_camera_update(Entity *carEnt, GFC_Matrix4 view, int dir) {
     gfc_matrix4_view(view, cameraPos, carEnt->position, gfc_vector3d(0, 0, 1));
 }
 
-int car_physics_update(Entity *carEnt) {
+void car_physics_update(Entity *carEnt, PhysObject *carPhys, float dt) {
 
-    if (!car_data(carEnt)->grounded) {
+    CarData *carData = car_data(carEnt);
+    vec3 direction = gfc_vector3d(0, 1, 0);
+    vec3 reverseDirection;
+    vec3 drivingForce;
+    vec3 rollingFrictionForce;
+    vec3 brakingForce;
+    vec3 engineBraking;
+    vec3 totalForce;
+    float rollingFrictionMagnitude;
+    float brakingForceMagnitude;
+    float drivingMagnitude;
+    vec3 displacement;
+    vec3 changeInVelocity;
+    mat4 *view;
+
+    totalForce = gfc_vector3d(0, 0, 0);
+
+    gfc_vector3d_negate(reverseDirection, direction);
+
+    Torque engineTorque = car_torque_lookup(carData, carData->rpm);
+    slog("torque %g N*m", engineTorque);
+    Torque outputTorque = engineTorque * carData->ratios[carData->gear][0] *
+                          carData->finalDrive * carData->throttle;
+
+    carPhys->acceleration = gfc_vector3d(0, 0, 0);
+
+    drivingMagnitude = outputTorque / carData->wheelRadius;
+    gfc_vector3d_scale(drivingForce, direction, drivingMagnitude);
+
+    if (gfc_vector3d_magnitude(carPhys->velocity) >= 0.05) {
+        // rolling resistance
+        rollingFrictionMagnitude = 0.022 * carData->mass * 9.8;
+        gfc_vector3d_scale(rollingFrictionForce, reverseDirection,
+                           rollingFrictionMagnitude);
+        // brake force
+        brakingForceMagnitude = carData->brake * carData->maxBrakeMagnitude;
+        gfc_vector3d_scale(brakingForce, reverseDirection,
+                           brakingForceMagnitude);
+        gfc_vector3d_add(totalForce, totalForce, brakingForce);
+        gfc_vector3d_add(totalForce, totalForce, rollingFrictionForce);
+    }
+
+    if (!carData->throttle) {
+        gfc_vector3d_scale(engineBraking, reverseDirection,
+                           carData->engineBrakingC *
+                               gfc_vector3d_magnitude(carPhys->velocity));
+    }
+
+    gfc_vector3d_add(totalForce, totalForce, drivingForce);
+
+    gfc_vector3d_scale(totalForce, totalForce, carPhys->invmass);
+
+    gfc_vector3d_add(carPhys->acceleration, carPhys->acceleration, totalForce);
+    gfc_vector3d_scale(changeInVelocity, carPhys->acceleration, dt);
+    gfc_vector3d_add(carPhys->velocity, carPhys->velocity, changeInVelocity);
+
+    gfc_vector3d_scale(displacement, carPhys->velocity, dt);
+    gfc_vector3d_add(carPhys->position, carPhys->position, displacement);
+
+    carData->rpm = ((60 * gfc_vector3d_magnitude(carPhys->velocity)) /
+                    (TWO_PI * carData->wheelRadius)) *
+                   carData->ratios[0][0] * carData->finalDrive;
+
+    slog("force %g N", drivingMagnitude);
+
+    if (carData->isPlayer) {
+        slog("throttle %g", carData->throttle);
+        slog("brake %g", carData->brake);
+        slog("look, %d", carData->lookControl);
+        slog("steering %g", carData->steering);
+        view = gf3d_vgraphics_get_view_matrix();
+        car_camera_update(carEnt, *view, carData->lookControl);
     }
 }
-
-int car_physics_think(Entity *carEnt) {}
 
 /*eof@eol*/
